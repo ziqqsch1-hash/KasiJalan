@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - Padam Wallet</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-slate-900 text-white p-4">
+
+<div class="max-w-2xl mx-auto space-y-4">
+  <div class="bg-slate-800 p-4 rounded-2xl">
+    <h1 class="text-xl font-black mb-2">🔥 Admin Panel</h1>
+    <p id="status" class="text-sm text-amber-400">⏳ Menyambung...</p>
+  </div>
+
+  <div class="bg-slate-800 p-4 rounded-2xl">
+    <div class="flex justify-between mb-3">
+      <h2 class="font-bold">Senarai Wallet</h2>
+      <button onclick="loadWallets()" class="bg-slate-700 px-3 py-1 rounded-lg text-xs">🔄 Refresh</button>
+    </div>
+    <div id="list" class="space-y-2">Memuatkan...</div>
+    <p id="count" class="text-xs text-slate-400 mt-2">—</p>
+  </div>
+
+  <div class="bg-slate-800 p-4 rounded-2xl border border-red-900">
+    <h2 class="font-bold text-red-400 mb-2">⚠️ Zon Bahaya</h2>
+    <button onclick="deleteAll()" class="bg-red-600 w-full py-3 rounded-xl font-bold">🗑️ PADAM SEMUA</button>
+  </div>
+
+  <div class="bg-slate-800 p-4 rounded-2xl">
+    <h2 class="font-bold mb-2 text-sm">Log</h2>
+    <div id="log" class="bg-black p-3 rounded-lg font-mono text-xs max-h-60 overflow-y-auto text-slate-400">
+      <p>Ready...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ CONFIG ============
+const firebaseConfig = {
+  apiKey: "AIzaSyD_T_l05bJEHc4PMwlEYNzIIi_vd4iMUR4",
+  authDomain: "halal-wallet-965de.firebaseapp.com",
+  projectId: "halal-wallet-965de",
+  storageBucket: "halal-wallet-965de.firebasestorage.app",
+  messagingSenderId: "1062977191498",
+  appId: "1:1062977191498:web:8ad9ae6b2a31eaf191b0b3"
+};
+
+// ============ GLOBAL VARS (GUNA WINDOW) ============
+window.db = null;
+window.auth = null;
+window.wallets = [];
+
+// ============ LOGGING ============
+function logMsg(msg, color) {
+  const el = document.getElementById('log');
+  const time = new Date().toLocaleTimeString('ms-MY');
+  color = color || 'text-slate-400';
+  el.innerHTML += '<p class="' + color + '">[' + time + '] ' + msg + '</p>';
+  el.scrollTop = el.scrollHeight;
+  console.log(msg);
+}
+
+function setStatus(msg, color) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'text-sm ' + (color || 'text-amber-400');
+}
+
+// ============ INIT FIREBASE ============
+async function initFirebase() {
+  logMsg('Mula init Firebase...');
+
+  // 1. Check SDK
+  if (typeof firebase === 'undefined') {
+    logMsg('❌ Firebase SDK tak load! Check internet/CDN.', 'text-red-400');
+    setStatus('❌ Firebase SDK tak load', 'text-red-400');
+    return;
+  }
+  logMsg('✅ Firebase SDK loaded', 'text-emerald-400');
+
+  try {
+    // 2. Initialize app
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+      logMsg('✅ Firebase app initialized', 'text-emerald-400');
+    } else {
+      logMsg('ℹ️ Firebase app dah wujud', 'text-slate-400');
+    }
+
+    // 3. Get Firestore
+    window.db = firebase.firestore();
+    logMsg('✅ Firestore sedia', 'text-emerald-400');
+
+    // 4. Get Auth & login anonymous
+    window.auth = firebase.auth();
+    try {
+      const cred = await window.auth.signInAnonymously();
+      logMsg('✅ Auth OK: ' + cred.user.uid.substring(0, 10) + '...', 'text-emerald-400');
+    } catch (authErr) {
+      logMsg('⚠️ Auth gagal: ' + authErr.message, 'text-amber-400');
+      logMsg('Cuba teruskan tanpa auth...', 'text-amber-400');
+    }
+
+    // 5. Enable persistence
+    try {
+      await window.db.enablePersistence({ synchronizeTabs: true });
+    } catch (e) {
+      // Abaikan
+    }
+
+    setStatus('✅ Firebase sedia', 'text-emerald-400');
+    logMsg('Semua sedia. Loading wallets...', 'text-emerald-400');
+
+    // 6. Load wallets
+    await loadWallets();
+  } catch (e) {
+    logMsg('❌ Init error: ' + e.message, 'text-red-400');
+    setStatus('❌ ' + e.message, 'text-red-400');
+    console.error(e);
+  }
+}
+
+// ============ LOAD ============
+async function loadWallets() {
+  if (!window.db) {
+    logMsg('❌ Firestore tak ready', 'text-red-400');
+    return;
+  }
+  logMsg('Loading wallets...');
+  try {
+    const snap = await window.db.collection('wallets').get();
+    window.wallets = [];
+    snap.forEach(function(doc) {
+      window.wallets.push({ id: doc.id, data: doc.data() });
+    });
+    renderList();
+    logMsg('✅ Loaded ' + window.wallets.length + ' wallets', 'text-emerald-400');
+    setStatus('✅ ' + window.wallets.length + ' wallet', 'text-emerald-400');
+  } catch (e) {
+    logMsg('❌ Load error: ' + e.message, 'text-red-400');
+    setStatus('❌ Load gagal', 'text-red-400');
+  }
+}
+
+function renderList() {
+  const el = document.getElementById('list');
+  const countEl = document.getElementById('count');
+  el.innerHTML = '';
+  countEl.textContent = 'Jumlah: ' + window.wallets.length + ' wallet';
+
+  if (window.wallets.length === 0) {
+    el.innerHTML = '<p class="text-slate-500 italic text-xs">Tiada wallet</p>';
+    return;
+  }
+
+  window.wallets.forEach(function(w) {
+    const div = document.createElement('div');
+    div.className = 'flex justify-between items-center bg-slate-700 p-3 rounded-lg';
+    const balance = typeof w.data.balance === 'number' ? w.data.balance : 0;
+    div.innerHTML =
+      '<div>' +
+        '<p class="font-mono text-xs text-teal-400">' + w.id + '</p>' +
+        '<p class="text-xs text-slate-300">' + (w.data.name || '-') + ' • RM ' + balance.toFixed(2) + '</p>' +
+      '</div>' +
+      '<button onclick="deleteOne(\'' + w.id + '\')" class="bg-red-600 px-3 py-1.5 rounded-lg text-xs">🗑️</button>';
+    el.appendChild(div);
+  });
+}
+
+// ============ DELETE ONE ============
+async function deleteOne(id) {
+  logMsg('🗑️ Delete clicked: ' + id, 'text-amber-400');
+
+  if (!window.db) {
+    alert('Firestore tak ready! Check log.');
+    return;
+  }
+
+  const ok = confirm('Padam wallet ' + id + '?');
+  if (!ok) { logMsg('Cancelled', 'text-slate-400'); return; }
+
+  try {
+    logMsg('Menghantar delete request...');
+    await window.db.collection('wallets').doc(id).delete();
+    logMsg('✅ BERJAYA padam: ' + id, 'text-emerald-400');
+    window.wallets = window.wallets.filter(function(w) { return w.id !== id; });
+    renderList();
+  } catch (e) {
+    logMsg('❌ Delete error: ' + e.message, 'text-red-400');
+    alert('Gagal padam:\n\n' + e.message);
+  }
+}
+
+// ============ DELETE ALL ============
+async function deleteAll() {
+  logMsg('🗑️ Delete ALL clicked', 'text-amber-400');
+
+  if (!window.db) { alert('Firestore tak ready!'); return; }
+  if (window.wallets.length === 0) { alert('Tiada wallet'); return; }
+  if (!confirm('Padam SEMUA ' + window.wallets.length + ' wallet?')) return;
+  if (prompt('Taip PADAM untuk sahkan:') !== 'PADAM') {
+    logMsg('Cancelled', 'text-slate-400');
+    return;
+  }
+
+  try {
+    logMsg('Menghantar batch delete...');
+    const batch = window.db.batch();
+    let count = 0;
+    window.wallets.forEach(function(w) {
+      batch.delete(window.db.collection('wallets').doc(w.id));
+      count++;
+    });
+    await batch.commit();
+    logMsg('✅ BERJAYA padam ' + count + ' wallet', 'text-emerald-400');
+    window.wallets = [];
+    renderList();
+  } catch (e) {
+    logMsg('❌ Batch error: ' + e.message, 'text-red-400');
+  }
+}
+
+// ============ EXPOSE FUNCTIONS ============
+window.loadWallets = loadWallets;
+window.deleteOne = deleteOne;
+window.deleteAll = deleteAll;
+window.initFirebase = initFirebase;
+
+// ============ START ============
+window.addEventListener('DOMContentLoaded', function() {
+  initFirebase();
+});
+</script>
+</body>
+</html>
