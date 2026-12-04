@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>PetaNav — Navigasi Mudah</title>
+
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tabler Icons Webfont -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+
+    <!-- MapLibre GL JS -->
+    <link href="https://unpkg.com/maplibre-gl@4.1.2/dist/maplibre-gl.css" rel="stylesheet" />
+    <script src="https://unpkg.com/maplibre-gl@4.1.2/dist/maplibre-gl.js"></script>
+
+    <style>
+        :root {
+            --bg-surface: rgba(255, 255, 255, 0.98);
+            --bg-card: #ffffff;
+            --bg-input: #f1f5f9;
+            --text-primary: #0f172a;
+            --text-secondary: #64748b;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --nav-banner: #0f172a;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #16a34a;
+            --border: rgba(15, 23, 42, 0.1);
+            --radius-xl: 26px;
+            --radius-md: 17px;
+            --sheet-height: 166px;
+        }
+
+        /* ================= MOD MALAM AUTOMATIK ================= */
+        body.dark-mode {
+            --bg-surface: rgba(15, 23, 42, 0.97);
+            --bg-card: #1e293b;
+            --bg-input: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --border: rgba(255, 255, 255, 0.14);
+        }
+
+        body.dark-mode .search-overlay,
+        body.dark-mode .modal-sheet,
+        body.dark-mode .report-verify-toast,
+        body.dark-mode .maplibregl-popup-content {
+            background: #0f172a !important;
+            color: var(--text-primary);
+        }
+
+        body.dark-mode .overlay-input-box {
+            background: #1e293b;
+        }
+
+        body.dark-mode .mode-btn.active {
+            background: #0f172a;
+            color: #60a5fa;
+        }
+
+        body.dark-mode .place-badge,
+        body.dark-mode .suggestion-icon-box.poi-highlight,
+        body.dark-mode .suggestion-dist-badge,
+        body.dark-mode .assign-banner {
+            background: rgba(37, 99, 235, 0.22);
+            border-color: rgba(59, 130, 246, 0.35);
+            color: #93c5fd;
+        }
+
+        body.dark-mode .report-icon-circle {
+            background: #0f172a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .ti {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 1em;
+            height: 1em;
+            line-height: 1 !important;
+            vertical-align: middle;
+            flex-shrink: 0;
+        }
+        .ti::before {
+            display: block !important;
+            line-height: 1 !important;
+        }
+
+        html, body {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+            background-color: #0f172a;
+            color: var(--text-primary);
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #app-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        #map {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* ================= PENANDA GPS & REPORT DI PETA ================= */
+        .gps-blue-dot {
+            width: 22px;
+            height: 22px;
+            background: var(--accent);
+            border: 3.5px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+            position: relative;
+        }
+        .gps-blue-dot::after {
+            content: '';
+            position: absolute;
+            inset: -8px;
+            border-radius: 50%;
+            background: rgba(37, 99, 235, 0.25);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.8); opacity: 0.9; }
+            100% { transform: scale(1.7); opacity: 0; }
+        }
+
+        .gps-nav-puck {
+            width: 48px;
+            height: 48px;
+            background: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 0 2.5px rgba(37, 99, 235, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #2563eb;
+            will-change: transform;
+        }
+        .gps-nav-puck svg {
+            width: 26px;
+            height: 26px;
+            display: block;
+            transform: translateY(-1px);
+        }
+
+        .report-map-pin {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--text-primary);
+            color: #ffffff;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .report-map-pin.type-police { background: #2563eb; }
+        .report-map-pin.type-accident { background: #ef4444; }
+        .report-map-pin.type-traffic { background: #f59e0b; }
+        .report-map-pin.type-flood { background: #0284c7; }
+        .report-map-pin.type-hazard { background: #d97706; }
+        .report-map-pin.type-roadwork { background: #ea580c; }
+        .report-map-pin.type-camera { background: #475569; }
+
+        .maplibregl-popup-content {
+            border-radius: 17px !important;
+            padding: 14px 16px !important;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22) !important;
+            font-family: 'Plus Jakarta Sans', sans-serif !important;
+        }
+        .report-popup-box { min-width: 175px; }
+        .report-popup-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .report-popup-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--bg-input);
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        .report-popup-title { font-weight: 800; font-size: 0.92rem; color: var(--text-primary); }
+        .report-popup-time { font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 10px; }
+        .report-popup-delete-btn {
+            width: 100%;
+            padding: 9px 10px;
+            border: none;
+            border-radius: 10px;
+            background: #fee2e2;
+            color: var(--danger);
+            font-weight: 700;
+            font-size: 0.78rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        /* ================= ASAS BOTTOM SHEET ================= */
+        .bottom-sheet {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 480px;
+            background: var(--bg-surface);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid var(--border);
+            border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+            padding: 12px 18px calc(20px + env(safe-area-inset-bottom));
+            box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.15);
+            z-index: 15;
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s;
+        }
+
+        .sheet-hidden {
+            transform: translate(-50%, 115%) !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+        .sheet-handle {
+            width: 40px;
+            height: 4px;
+            background: #94a3b8;
+            opacity: 0.45;
+            border-radius: 999px;
+            margin: 0 auto 12px;
+        }
+
+        /* ================= 1A. BOTTOM SHEET UTAMA & LALUAN ================= */
+        .sheet-search-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sheet-search-bar {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--bg-input);
+            height: 51px;
+            padding: 0 18px;
+            border-radius: 999px;
+            cursor: pointer;
+            min-width: 0;
+            border: 1.5px solid transparent;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .sheet-search-bar:active {
+            border-color: rgba(37, 99, 235, 0.35);
+        }
+        .sheet-search-bar .ti { color: var(--accent); font-size: 21px; }
+
+        .sheet-search-text {
+            font-size: 0.96rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sheet-search-text.has-dest { color: var(--text-primary); }
+
+        .icon-circle-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            background: var(--bg-input);
+            color: var(--text-secondary);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 21px;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: transform 0.15s, background 0.15s;
+        }
+        .icon-circle-btn:active { transform: scale(0.94); }
+        .icon-circle-btn.active { display: flex; }
+        .icon-circle-btn.saved {
+            color: #ca8a04;
+            background: #fef9c3;
+            border-color: #fde047;
+        }
+
+        /* POI Quick Bar */
+        .poi-quick-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            overflow-x: auto;
+            margin-top: 14px;
+            padding: 2px 2px 4px;
+            scrollbar-width: none;
+        }
+        .poi-quick-bar::-webkit-scrollbar { display: none; }
+        body.has-route .poi-quick-bar { display: none; }
+
+        .poi-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            height: 43px;
+            padding: 0 17px;
+            border-radius: 999px;
+            background: var(--bg-card);
+            border: 1.5px solid var(--border);
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            white-space: nowrap;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            flex-shrink: 0;
+            transition: background 0.15s, transform 0.12s;
+        }
+        .poi-chip:active { background: var(--bg-input); transform: scale(0.97); }
+        .poi-chip .ti { color: var(--accent); font-size: 18px; }
+        .poi-chip.unset {
+            color: var(--text-secondary);
+            border-style: dashed;
+            border-color: #64748b;
+            box-shadow: none;
+        }
+        .poi-chip.unset .ti { color: var(--text-secondary); }
+        .poi-chip.category-chip {
+            border-color: rgba(37, 99, 235, 0.25);
+        }
+
+        /* Bahagian Laluan Terpilih */
+        .sheet-route-content {
+            display: none;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border);
+        }
+        .sheet-route-content.active { display: block; }
+
+        .transport-modes {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            background: var(--bg-input);
+            padding: 5px;
+            border-radius: var(--radius-md);
+            margin-bottom: 12px;
+        }
+
+        .mode-btn {
+            border: none;
+            background: transparent;
+            height: 41px;
+            border-radius: 12px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+        .mode-btn.active {
+            background: var(--bg-card);
+            color: var(--accent);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .route-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 140px;
+            overflow-y: auto;
+            margin-bottom: 12px;
+        }
+
+        .route-card {
+            padding: 12px 15px;
+            border-radius: var(--radius-md);
+            border: 1.5px solid var(--border);
+            background: var(--bg-card);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+        .route-card.selected {
+            border-color: var(--accent);
+            background: rgba(37, 99, 235, 0.12);
+        }
+        .route-card-title { font-size: 0.9rem; font-weight: 800; }
+        .route-card-via { font-size: 0.76rem; color: var(--text-secondary); margin-top: 2px; }
+        .route-card-metrics { text-align: right; flex-shrink: 0; }
+        .route-card-time { font-size: 1rem; font-weight: 800; color: var(--accent); }
+        .route-card-dist { font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-top: 2px; }
+
+        .primary-action-btn {
+            width: 100%;
+            height: 51px;
+            background: var(--accent);
+            color: #ffffff;
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 0.96rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
+            transition: transform 0.15s, background 0.15s;
+        }
+        .primary-action-btn .ti { font-size: 21px; }
+        .primary-action-btn:active { transform: scale(0.98); background: var(--accent-hover); }
+
+        /* ================= 1B. BOTTOM SHEET: BUTIRAN TEMPAT ================= */
+        .place-detail-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .place-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: var(--accent);
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            margin-bottom: 6px;
+        }
+        .place-badge .ti { font-size: 15px; }
+
+        .place-detail-title {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            line-height: 1.25;
+        }
+
+        .place-close-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: var(--bg-input);
+            color: var(--text-secondary);
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .place-detail-address {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+            margin-top: 6px;
+        }
+
+        .place-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+            margin-bottom: 15px;
+        }
+
+        .place-meta-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: 10px;
+            background: var(--bg-input);
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .place-meta-pill .ti { color: var(--accent); font-size: 16px; }
+
+        .place-actions-row {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 10px;
+        }
+
+        .secondary-action-btn {
+            height: 51px;
+            padding: 0 18px;
+            border-radius: var(--radius-md);
+            border: 1.5px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.15s, transform 0.15s;
+        }
+        .secondary-action-btn .ti { font-size: 19px; }
+        .secondary-action-btn:active { background: var(--bg-input); transform: scale(0.98); }
+        .secondary-action-btn.saved {
+            background: #fef9c3;
+            border-color: #fde047;
+            color: #a16207;
+        }
+
+        /* ================= SPEEDOMETER & AMARAN HAD LAJU ================= */
+        .speedometer-pill {
+            position: absolute;
+            left: 16px;
+            bottom: calc(var(--sheet-height) + 14px);
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            background: var(--bg-surface);
+            border: 2.5px solid var(--text-primary);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 22;
+            transition: bottom 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s, background-color 0.25s, border-color 0.25s, color 0.25s;
+        }
+        .speed-val { font-size: 1.32rem; font-weight: 800; line-height: 1; }
+        .speed-unit { font-size: 0.62rem; font-weight: 700; color: var(--text-secondary); margin-top: 2px; transition: color 0.25s; }
+
+        .speedometer-pill.overspeed {
+            background: var(--danger) !important;
+            border-color: #ffffff !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35), 0 8px 22px rgba(239, 68, 68, 0.5);
+            animation: overspeedPulse 1.1s infinite ease-in-out;
+        }
+        .speedometer-pill.overspeed .speed-unit {
+            color: rgba(255, 255, 255, 0.92) !important;
+        }
+        @keyframes overspeedPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+        }
+
+        .fab-stack-right {
+            position: absolute;
+            right: 16px;
+            bottom: calc(var(--sheet-height) + 14px);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 22;
+            transition: bottom 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s;
+        }
+
+        .fab-btn {
+            width: 51px;
+            height: 51px;
+            border-radius: 50%;
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 23px;
+            cursor: pointer;
+            color: var(--text-primary);
+            transition: transform 0.15s;
+        }
+        .fab-btn:active { transform: scale(0.93); }
+        .fab-btn.report-trigger {
+            background: var(--warning);
+            color: #ffffff;
+            border: none;
+        }
+
+        body.is-navigating .speedometer-pill,
+        body.is-navigating .fab-stack-right {
+            bottom: calc(106px + env(safe-area-inset-bottom)) !important;
+        }
+
+        body.search-open .speedometer-pill,
+        body.search-open .fab-stack-right {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* ================= OVERLAY CARIAN, POI & SEJARAH ================= */
+        .search-overlay {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            background: #ffffff;
+            z-index: 30;
+            display: flex;
+            flex-direction: column;
+            padding: calc(14px + env(safe-area-inset-top)) 16px 16px;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(16px);
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+
+        body.search-open .search-overlay {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+
+        .overlay-top-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            max-width: 520px;
+            width: 100%;
+            margin: 0 auto 12px;
+            flex-shrink: 0;
+        }
+
+        .overlay-back-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: none;
+            background: var(--bg-input);
+            color: var(--text-primary);
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .overlay-input-box {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 8px 0 17px;
+            height: 50px;
+            border-radius: 999px;
+            border: 1.5px solid var(--accent);
+            background: #ffffff;
+        }
+        .overlay-input-box .search-ico { color: var(--accent); font-size: 20px; }
+
+        .overlay-search-input {
+            flex: 1;
+            width: 100%;
+            border: none;
+            background: transparent;
+            font-size: 0.94rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            outline: none;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .overlay-clear-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 19px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 6px;
+        }
+
+        .overlay-submit-btn {
+            background: var(--accent);
+            color: #ffffff;
+            border: none;
+            height: 38px;
+            padding: 0 17px;
+            border-radius: 999px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .overlay-category-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            max-width: 520px;
+            width: 100%;
+            margin: 0 auto 12px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            scrollbar-width: none;
+            flex-shrink: 0;
+        }
+        .overlay-category-bar::-webkit-scrollbar { display: none; }
+
+        .assign-banner {
+            max-width: 520px;
+            width: 100%;
+            margin: 0 auto 14px;
+            padding: 12px 16px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 16px;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        .assign-banner.active { display: flex; }
+
+        .use-current-gps-btn {
+            background: var(--accent);
+            color: #ffffff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .overlay-results-container {
+            max-width: 520px;
+            width: 100%;
+            margin: 0 auto;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .section-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 8px 8px;
+            font-size: 0.74rem;
+            font-weight: 800;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .clear-history-btn {
+            background: none;
+            border: none;
+            color: var(--danger);
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .suggestions-list { list-style: none; }
+
+        .suggestion-status {
+            padding: 30px 16px;
+            text-align: center;
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .suggestion-item {
+            padding: 13px 10px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            cursor: pointer;
+            border-radius: var(--radius-md);
+        }
+        .suggestion-item:active { background: var(--bg-input); }
+
+        .suggestion-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .suggestion-icon-box {
+            width: 41px;
+            height: 41px;
+            border-radius: 50%;
+            background: var(--bg-input);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+        .suggestion-icon-box.poi-highlight {
+            background: #eff6ff;
+            color: var(--accent);
+        }
+
+        .suggestion-text-wrap { min-width: 0; }
+        .suggestion-name {
+            font-size: 0.94rem;
+            font-weight: 800;
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .suggestion-sub {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            display: block;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .suggestion-dist-badge {
+            font-size: 0.76rem;
+            font-weight: 800;
+            color: var(--accent);
+            background: #eff6ff;
+            padding: 6px 10px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+
+        .poi-action-btn {
+            background: var(--bg-input);
+            border: none;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .poi-action-btn.delete { color: var(--danger); background: #fee2e2; }
+
+        /* ================= MOD NAVIGASI ================= */
+        .nav-top-banner {
+            position: absolute;
+            top: calc(14px + env(safe-area-inset-top));
+            left: 50%;
+            transform: translate(-50%, -160%);
+            width: calc(100% - 28px);
+            max-width: 460px;
+            background: var(--nav-banner);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: var(--radius-xl);
+            padding: 17px 19px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s;
+        }
+
+        body.is-navigating .nav-top-banner {
+            transform: translate(-50%, 0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .nav-turn-icon {
+            width: 56px;
+            height: 56px;
+            background: var(--accent);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: #ffffff;
+            font-size: 34px;
+        }
+
+        .nav-instruction-box { flex: 1; min-width: 0; }
+        .nav-step-dist { font-size: 1.56rem; font-weight: 800; line-height: 1.1; }
+        .nav-street-name {
+            font-size: 0.96rem;
+            font-weight: 700;
+            color: #93c5fd;
+            line-height: 1.3;
+            margin-top: 4px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .nav-bottom-bar {
+            position: absolute;
+            bottom: calc(16px + env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translate(-50%, 160%);
+            width: calc(100% - 28px);
+            max-width: 460px;
+            background: var(--bg-surface);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            padding: 15px 19px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s;
+        }
+        body.is-navigating .nav-bottom-bar {
+            transform: translate(-50%, 0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .eta-arrival { font-size: 1.42rem; font-weight: 800; color: var(--success); display: block; line-height: 1.1; }
+        .eta-details { font-size: 0.86rem; font-weight: 700; color: var(--text-secondary); margin-top: 2px; display: block; }
+
+        .nav-bottom-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .voice-toggle-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: var(--radius-md);
+            border: 1.5px solid var(--border);
+            background: var(--bg-input);
+            color: var(--accent);
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s, transform 0.12s;
+        }
+        .voice-toggle-btn:active { transform: scale(0.94); }
+        .voice-toggle-btn.muted {
+            color: var(--text-secondary);
+            opacity: 0.75;
+        }
+
+        .exit-nav-btn {
+            background: #fee2e2;
+            color: var(--danger);
+            border: none;
+            padding: 13px 20px;
+            border-radius: var(--radius-md);
+            font-size: 0.92rem;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        /* ================= MODAL REPORT & PENGESAHAN ================= */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(4px);
+            z-index: 40;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .modal-backdrop.active { display: flex; }
+
+        .modal-sheet {
+            width: 100%;
+            max-width: 480px;
+            background: #ffffff;
+            border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+            padding: 20px 18px calc(26px + env(safe-area-inset-bottom));
+            box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.25);
+            animation: slideUp 0.25s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .modal-title { font-size: 1.08rem; font-weight: 800; }
+
+        .modal-close-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: none;
+            background: var(--bg-input);
+            color: var(--text-primary);
+            font-size: 19px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .report-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .report-type-btn {
+            background: var(--bg-input);
+            border: 1.5px solid transparent;
+            border-radius: var(--radius-md);
+            padding: 17px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .report-type-btn:active {
+            border-color: var(--accent);
+            transform: scale(0.96);
+        }
+        .report-icon-circle {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            background: #ffffff;
+            color: var(--text-primary);
+            font-size: 23px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+        }
+        .report-icon-circle.type-police { color: #2563eb; }
+        .report-icon-circle.type-accident { color: #ef4444; }
+        .report-icon-circle.type-traffic { color: #f59e0b; }
+        .report-icon-circle.type-flood { color: #0284c7; }
+        .report-icon-circle.type-hazard { color: #d97706; }
+        .report-icon-circle.type-roadwork { color: #ea580c; }
+        .report-icon-circle.type-camera { color: #475569; }
+
+        .report-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            text-align: center;
+        }
+
+        .report-confirm-box {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: 8px 4px 4px;
+        }
+        .report-confirm-box.active { display: flex; }
+        .confirm-icon-large {
+            width: 66px;
+            height: 66px;
+            border-radius: 50%;
+            background: #eff6ff;
+            font-size: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 14px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+        }
+        .confirm-question { font-size: 1.05rem; font-weight: 800; color: var(--text-primary); margin-bottom: 6px; }
+        .confirm-sub { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 20px; }
+        .confirm-actions {
+            display: grid;
+            grid-template-columns: 1fr 1.4fr;
+            gap: 10px;
+            width: 100%;
+        }
+        .confirm-cancel-btn {
+            height: 50px;
+            border-radius: var(--radius-md);
+            border: none;
+            background: var(--bg-input);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .confirm-submit-btn {
+            height: 50px;
+            border-radius: var(--radius-md);
+            border: none;
+            background: var(--accent);
+            color: #ffffff;
+            font-size: 0.9rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 6px 14px rgba(37, 99, 235, 0.25);
+        }
+        .confirm-submit-btn .ti { font-size: 18px; }
+
+        /* ================= TOAST NOTIFIKASI ================= */
+        .toast-msg {
+            position: fixed;
+            top: calc(16px + env(safe-area-inset-top));
+            left: 50%;
+            transform: translate(-50%, calc(-100% - 48px));
+            background: #0f172a;
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            padding: 11px 19px;
+            border-radius: 999px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.26);
+            z-index: 60;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease, visibility 0.25s ease;
+            white-space: nowrap;
+        }
+        .toast-msg.show {
+            transform: translate(-50%, 0);
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .report-verify-toast {
+            position: fixed;
+            bottom: calc(176px + env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translate(-50%, 30px);
+            width: calc(100% - 28px);
+            max-width: 440px;
+            background: #ffffff;
+            border: 1.5px solid var(--border);
+            border-radius: 20px;
+            padding: 14px 16px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+            z-index: 55;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease, visibility 0.25s ease;
+        }
+        .report-verify-toast.show {
+            transform: translate(-50%, 0);
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+        .verify-toast-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .verify-toast-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #eff6ff;
+            color: var(--accent);
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .verify-toast-text { font-size: 0.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.3; }
+        .verify-toast-btns { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+        .verify-btn-yes {
+            padding: 10px 15px;
+            border-radius: 12px;
+            border: none;
+            background: var(--success);
+            color: #ffffff;
+            font-size: 0.82rem;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .verify-btn-no {
+            padding: 10px 15px;
+            border-radius: 12px;
+            border: none;
+            background: #fee2e2;
+            color: var(--danger);
+            font-size: 0.82rem;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <div id="map"></div>
+        <div class="toast-msg" id="toast-msg"></div>
+
+        <!-- Toast Pengesahan Report -->
+        <div class="report-verify-toast" id="report-verify-toast">
+            <div class="verify-toast-left">
+                <div class="verify-toast-icon" id="verify-toast-icon">
+                    <i class="ti ti-alert-triangle"></i>
+                </div>
+                <div class="verify-toast-text" id="verify-toast-text">Adakah ada lagi laporan ini?</div>
+            </div>
+            <div class="verify-toast-btns">
+                <button type="button" class="verify-btn-yes" id="verify-yes-btn">Ya</button>
+                <button type="button" class="verify-btn-no" id="verify-no-btn">Tidak</button>
+            </div>
+        </div>
+
+        <!-- Speedometer dengan Amaran Had Laju -->
+        <div class="speedometer-pill" id="speedometer-pill">
+            <span class="speed-val" id="speed-val">0</span>
+            <span class="speed-unit">km/j</span>
+        </div>
+
+        <!-- Butang Kanan: Report & GPS -->
+        <div class="fab-stack-right">
+            <button type="button" class="fab-btn report-trigger" id="open-report-btn" aria-label="Lapor Jalan Raya">
+                <i class="ti ti-alert-triangle"></i>
+            </button>
+            <button type="button" class="fab-btn" id="locate-me-btn" aria-label="Lokasi Semasa">
+                <i class="ti ti-current-location"></i>
+            </button>
+        </div>
+
+        <!-- ==================== 1A. BOTTOM SHEET UTAMA & PILIHAN LALUAN ==================== -->
+        <section class="bottom-sheet" id="bottom-sheet">
+            <div class="sheet-handle"></div>
+
+            <div class="sheet-search-row">
+                <div class="sheet-search-bar" id="open-search-btn">
+                    <i class="ti ti-search"></i>
+                    <span class="sheet-search-text" id="sheet-search-label">Ke mana anda ingin pergi?</span>
+                </div>
+                <button type="button" class="icon-circle-btn" id="save-poi-btn" aria-label="Simpan Lokasi">
+                    <i class="ti ti-star"></i>
+                </button>
+                <button type="button" class="icon-circle-btn" id="clear-dest-btn" aria-label="Padam Destinasi">
+                    <i class="ti ti-x"></i>
+                </button>
+            </div>
+
+            <div class="poi-quick-bar" id="poi-quick-bar"></div>
+
+            <div class="sheet-route-content" id="sheet-route-content">
+                <div class="transport-modes">
+                    <button type="button" class="mode-btn active" data-mode="auto" aria-label="Kereta">
+                        <i class="ti ti-car"></i>
+                    </button>
+                    <button type="button" class="mode-btn" data-mode="motor_scooter" aria-label="Motosikal">
+                        <i class="ti ti-motorbike"></i>
+                    </button>
+                    <button type="button" class="mode-btn" data-mode="truck" aria-label="Lori">
+                        <i class="ti ti-truck"></i>
+                    </button>
+                    <button type="button" class="mode-btn" data-mode="pedestrian" aria-label="Jalan Kaki">
+                        <i class="ti ti-walk"></i>
+                    </button>
+                </div>
+
+                <div class="route-cards" id="route-cards"></div>
+
+                <button type="button" class="primary-action-btn" id="start-nav-btn">
+                    <i class="ti ti-navigation"></i>
+                    <span>Mula Navigasi</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 1B. BOTTOM SHEET: BUTIRAN TEMPAT ==================== -->
+        <section class="bottom-sheet sheet-hidden" id="place-detail-sheet">
+            <div class="sheet-handle"></div>
+
+            <div class="place-detail-header">
+                <div style="min-width: 0; flex: 1;">
+                    <div class="place-badge" id="place-detail-category">
+                        <i class="ti ti-map-pin"></i>
+                        <span>Lokasi Terpilih</span>
+                    </div>
+                    <h2 class="place-detail-title" id="place-detail-name">Nama Tempat</h2>
+                </div>
+                <button type="button" class="place-close-btn" id="close-place-detail-btn" aria-label="Tutup Butiran">
+                    <i class="ti ti-x"></i>
+                </button>
+            </div>
+
+            <p class="place-detail-address" id="place-detail-address">Alamat penuh tempat akan dipaparkan di sini.</p>
+
+            <div class="place-meta-row">
+                <div class="place-meta-pill" id="place-detail-dist-pill">
+                    <i class="ti ti-ruler-2"></i>
+                    <span id="place-detail-dist">-- km dari anda</span>
+                </div>
+                <div class="place-meta-pill">
+                    <i class="ti ti-compass"></i>
+                    <span id="place-detail-coords">3.13900, 101.68690</span>
+                </div>
+            </div>
+
+            <div class="place-actions-row">
+                <button type="button" class="secondary-action-btn" id="place-detail-save-btn">
+                    <i class="ti ti-star"></i>
+                    <span id="place-detail-save-text">Simpan</span>
+                </button>
+                <button type="button" class="primary-action-btn" id="place-detail-go-btn">
+                    <i class="ti ti-navigation"></i>
+                    <span>Gerak</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 2. OVERLAY CARIAN, POI & SEJARAH ==================== -->
+        <div class="search-overlay" id="search-overlay">
+            <form class="overlay-top-bar" id="search-form">
+                <button type="button" class="overlay-back-btn" id="close-search-btn" aria-label="Kembali">
+                    <i class="ti ti-arrow-left"></i>
+                </button>
+                <div class="overlay-input-box">
+                    <i class="ti ti-search search-ico"></i>
+                    <input type="text" id="overlay-search-input" class="overlay-search-input" placeholder="Cari tempat, pam minyak, ATM..." enterkeyhint="search" autocomplete="off">
+                    <button type="button" class="overlay-clear-btn" id="overlay-clear-btn" aria-label="Padam Teks">
+                        <i class="ti ti-x"></i>
+                    </button>
+                    <button type="submit" class="overlay-submit-btn">Cari</button>
+                </div>
+            </form>
+
+            <div class="overlay-category-bar" id="overlay-category-bar"></div>
+
+            <div class="assign-banner" id="assign-banner">
+                <span id="assign-banner-text">Pilih lokasi untuk Rumah</span>
+                <button type="button" class="use-current-gps-btn" id="use-gps-for-poi-btn">Guna Lokasi Semasa</button>
+            </div>
+
+            <div class="overlay-results-container">
+                <div id="saved-poi-section"></div>
+                <div id="history-header" class="section-label" style="display: none;">
+                    <span>Sejarah Carian</span>
+                    <button type="button" class="clear-history-btn" id="clear-history-btn">Padam Semua</button>
+                </div>
+                <ul class="suggestions-list" id="suggestions-list"></ul>
+            </div>
+        </div>
+
+        <!-- ==================== 3. MOD NAVIGASI ==================== -->
+        <header class="nav-top-banner" id="nav-top-banner">
+            <div class="nav-turn-icon" id="nav-turn-icon">
+                <i class="ti ti-arrow-up"></i>
+            </div>
+            <div class="nav-instruction-box">
+                <div class="nav-step-dist" id="nav-step-dist">-- m</div>
+                <div class="nav-street-name" id="nav-street-name">Menyediakan laluan...</div>
+            </div>
+        </header>
+
+        <footer class="nav-bottom-bar">
+            <div>
+                <span class="eta-arrival" id="nav-eta-clock">--:--</span>
+                <span class="eta-details" id="nav-remaining-summary">-- min • -- km lagi</span>
+            </div>
+            <div class="nav-bottom-actions">
+                <button type="button" class="voice-toggle-btn" id="toggle-voice-btn" aria-label="Arahan Suara">
+                    <i class="ti ti-volume"></i>
+                </button>
+                <button type="button" class="exit-nav-btn" id="exit-nav-btn">Tamat</button>
+            </div>
+        </footer>
+
+        <!-- ==================== 4. MODAL LAPORAN & PENGESAHAN ================= -->
+        <div class="modal-backdrop" id="report-modal">
+            <div class="modal-sheet">
+                <div class="modal-header">
+                    <span class="modal-title" id="report-modal-title">Lapor Keadaan Jalan</span>
+                    <button type="button" class="modal-close-btn" id="close-report-btn">
+                        <i class="ti ti-x"></i>
+                    </button>
+                </div>
+
+                <div class="report-grid" id="report-grid"></div>
+
+                <div class="report-confirm-box" id="report-confirm-box">
+                    <div class="confirm-icon-large" id="confirm-icon-large"></div>
+                    <div class="confirm-question" id="confirm-question-text">Anda ingin melaporkan...</div>
+                    <div class="confirm-sub">Laporan akan dipaparkan kepada pengguna yang melalui laluan ini.</div>
+                    <div class="confirm-actions">
+                        <button type="button" class="confirm-cancel-btn" id="confirm-cancel-btn">Batal</button>
+                        <button type="button" class="confirm-submit-btn" id="confirm-submit-btn">
+                            <i class="ti ti-send"></i>
+                            <span>Hantar</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="app.js"></script>
+</body>
+</html>
